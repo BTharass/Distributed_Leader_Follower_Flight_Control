@@ -137,7 +137,7 @@ class GuardianEnv:
 
 
         #changing the state_dot from 7x1 to a list 
-        state_dot = state_dot.T.tolist()[0] # i have done some jugaad 
+        state_dot = state_dot.T.tolist()[0] # i have done some beating around the bush
 
         print(state_dot)
 

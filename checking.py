@@ -277,7 +277,7 @@ class GuardianEnv:
 
                          - (self.del_potential(states,idx_i,idx_j).T @ t_i) )
 
-                print("vazhka oru medu atula thirumbi paakama odu",self.dt)
+                
                 b += -self.l_i*(self.theta_cap(idx_i)-self.theta_cap(idx_j)) - (((((self.p_caps[idx_i]-self.p_caps_prev[idx_i])/self.dt).T)-(((self.p_caps[idx_j]-self.p_caps_prev[idx_j])/self.dt).T))@n_i)-(self.del_potential(states,idx_i,idx_j).T @ n_i) 
    
 

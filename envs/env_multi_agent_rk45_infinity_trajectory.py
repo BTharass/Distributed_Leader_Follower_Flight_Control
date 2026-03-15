@@ -15,7 +15,7 @@ import matplotlib.patches as patches
 
 class GuardianEnv:
     #intha dt is called samplong period and it has to come from some inout fiel or something 
-    def __init__(self, dt=0.1, num_followers=17):
+    def __init__(self, dt=0.1, num_followers=8):
         self.dt = dt
         self.num_followers = num_followers
         
@@ -126,18 +126,36 @@ class GuardianEnv:
     def system_ode(self, t, states):
         # state = [x y z theta phi omega v p_star]
         #linger : state sariya varutha nu 
+
+        x_dot,y_dot,z_dot = 10 * (0.0312*4) * np.cos((0.0312*4) * t), (0.0624*4), 10 * (0.0624*4) * np.cos((0.0624*4) * t)
+
         states = list(states)
 
 
        
         states = [states[i:i+10] for i in range(0, len(states), 10)]
+
+        #contaminate the leader states 
+        x = 10*np.sin((0.0312*4)*self.t)
+        y = 2*(0.0312*4)*self.t
+        z = 10*np.sin((0.0312*4)*2*self.t)
+
+        theta_leader = states[0][3]
+
+        states[0][:3] = x,y,z
+        states[0][4] = np.arctan(y_dot/((x_dot*np.cos(theta_leader))+z_dot*np.sin(theta_leader)))
+        phi_leader = states[0][4]
+        states[0][5] = ((z_dot*np.cos(theta_leader))-(x_dot*np.sin(theta_leader)))/(self.l_i*np.cos(phi_leader))
+        states[0][6] = ((x_dot*np.cos(theta_leader))+z_dot*np.sin(theta_leader))/np.cos(phi_leader)
+
+
   
 
 
         state_dot_collective = []
         poses = [state[0:3] for state in states]
 
-        neighbor_indices = self.get_neighbor_indices(poses,30)
+        neighbor_indices = self.get_neighbor_indices(poses,15)
         # print("hopefully owrks",neighbor_indices)print
         
         # thetas phis omegas is correvt
@@ -196,30 +214,39 @@ class GuardianEnv:
             #========================================================================
             # TODO: Calculate the state derivatives and store them to state_dot[0:12]
             #========================================================================
+            if i!=0 : 
+                #ODE MATRIX-I 
+                state_dot[0:3,] = H_i.T @ q_i # correct 
 
-            #ODE MATRIX-I 
-            state_dot[0:3,] = H_i.T @ q_i # correct 
+                #ODE MATRIX-II
+                hhhhhhhbbbbbhhhh = np.array([[b/self.l_i,a]]).T
+                state_dot[5:7,] = hhhhhhhbbbbbhhhh
 
-            #ODE MATRIX-II
-            hhhhhhhbbbbbhhhh = np.array([[b/self.l_i,a]]).T
-            state_dot[5:7,] = hhhhhhhbbbbbhhhh
+                #ODE MATRIX-III
+                state_dot[4,] = c
 
-            #ODE MATRIX-III
-            state_dot[4,] = c
+                # [x y z theta phi omega v x_star y_star z_star]
 
-            # [x y z theta phi omega v x_star y_star z_star]
+                #ODE MATRIX-IV
+                state_dot[3,] = omega 
 
-            #ODE MATRIX-IV
-            state_dot[3,] = omega 
-
-            #ODE MATRIX-V
-            state_dot[7:,] = bool(0 in neighbor_indices[i]) * H_i.T @ q_1
+                #ODE MATRIX-V
+                state_dot[7:,] = bool(0 in neighbor_indices[i]) * H_i.T @ q_1
 
 
-            #changing the state_dot from 10x1 to a list 
-            state_dot = state_dot.T.tolist()[0] # i have done some jugaad 
+                #changing the state_dot from 10x1 to a list 
+                state_dot = state_dot.T.tolist()[0] # i have done some beating around the bush
+
+
+            else : 
+                # [x y z theta phi omega v p_star]
+                state_dot = [0,0,0,0,0,0,0,0,0,0]
+                x_dot,y_dot,z_dot = 10 * (0.0312*4) * np.cos((0.0312*4) * t), (0.0624*4), 10 * (0.0624*4) * np.cos((0.0624*4) * t)
+                state_dot[0:3] = x_dot, y_dot, z_dot
+                state_dot[3] = ((z_dot*np.cos(theta))-(x_dot*np.sin(theta)))/(self.l_i*np.cos(phi))
 
             state_dot_collective+=state_dot
+
 
         return state_dot_collective
     
@@ -231,10 +258,10 @@ class GuardianEnv:
 
 
     def del_potential(self,idx_i,idx_j,states) : 
-        a = 625 
-        b = 1
-        D = 30 
-        R_star = 0.52
+        a = 18
+        b = 3
+        D = 30
+        R_star = 0.5
 
         #this is correct 
         p_cap_ij = self.p_cap(idx_i,states)-self.p_cap(idx_j,states)# to be written properly 
@@ -286,8 +313,6 @@ class GuardianEnv:
 
         return (H_i.T @ q_i) - (bool(0 in neighbor_indices[i]) * H_i.T @ q_1)
 
-    
-
     def compute_const_control_input(self,states,idx_i,neighbor_indices):
 
         # state = [x y z theta phi omega v x_star y_star z_star] 
@@ -320,7 +345,7 @@ class GuardianEnv:
             for idx_j in neighbor_indices[idx_i] :
 
                 
-                # print("thagida thagida ",idx_j)
+                # print(idx_j)
 
                 p_i_cap_dot = self.p_cap_dot(states,idx_i,neighbor_indices)
                 p_j_cap_dot = self.p_cap_dot(states,idx_j,neighbor_indices)
@@ -331,7 +356,7 @@ class GuardianEnv:
 
                          - (self.del_potential(idx_i,idx_j,states).T @ t_i) )
                 
-                # print("thagida thagida ",(((p_i_cap_dot.T)-(p_j_cap_dot.T))@t_i) )
+                # print((((p_i_cap_dot.T)-(p_j_cap_dot.T))@t_i) )
 
                 
                 b += (-self.l_i*(self.theta_cap(idx_i,neighbor_indices,states)-self.theta_cap(idx_j,neighbor_indices,states)) 
@@ -370,16 +395,12 @@ class GuardianEnv:
             c = 0
 
         return [a,b,c]
-        
-
-
-
     
     def step(self):
         # duing the start of every step lets find the neighbors 
         poses = [state[0:3] for state in self.current_states]
 
-        neighbors_list = self.get_neighbor_indices(poses,30)
+        neighbors_list = self.get_neighbor_indices(poses,15)
 
         print("hope fully works",neighbors_list)
         print(f"All connected: {self.check_followers_connected(neighbors_list)}") 
@@ -431,6 +452,24 @@ class GuardianEnv:
 
         # from long list back to nested list 
         self.current_states = [next_timestep_states_long_list[i:i+10] for i in range(0, len(next_timestep_states_long_list), 10)]
+
+        states=self.current_states
+        t=self.t
+
+        #purfy the leader states from the conamiated 
+        x_dot,y_dot,z_dot = 10 * (0.0312*4) * np.cos((0.0312*4) * t), (0.0624*4), 10 * (0.0624*4) * np.cos((0.0624*4) * t)
+        x = 10*np.sin((0.0312*4) * self.t)
+        y = 2*(0.0312*4)*self.t
+        z = 10*np.sin((0.0312*4) *2*self.t)
+
+        theta_leader = states[0][3]
+
+        self.current_states[0][:3] = x,y,z
+        self.current_states[0][4] = np.arctan(y_dot/((x_dot*np.cos(theta_leader))+z_dot*np.sin(theta_leader)))
+        phi_leader = states[0][4]
+        self.current_states[0][5] = ((z_dot*np.cos(theta_leader))-(x_dot*np.sin(theta_leader)))/(self.l_i*np.cos(phi_leader))
+        self.current_states[0][6] = ((x_dot*np.cos(theta_leader))+z_dot*np.sin(theta_leader))/np.cos(phi_leader)
+
         self.current_states_without_theta_domain_normalization = self.current_states.copy() # ippo than fresh ah yerengirukku innimeh than normalize pnnanum -pi,pi ku
 
 
@@ -467,7 +506,7 @@ class GuardianEnv:
         self.t = 0.0
 
 
-    def generate_positions(self,num_followers, min_d=1, enclose_radius=3    , max_attempts=10000):
+    def generate_positions(self,num_followers, min_d=1, enclose_radius=2   , max_attempts=10000):
         """
         Generates a list of agent arrays with strictly separated positions within a sphere.
         
@@ -540,13 +579,13 @@ class GuardianEnv:
             agent_array[3] = 1.0
             agent_array[5] = 3.14 /10
             agent_array[4] = 3.14 / 6
-            agent_array[6] = 25*3.14/100
+            agent_array[6] = 4*3.14/10
 
             agent_list.append(agent_array.tolist()) # now it is going to be of the shape [[x-0 y-1 z-2 theta-3 phi-4 omega-5 v-6 p_star-7],[x y z theta phi omega v p_star],[x y z theta phi omega v p_star]]
             
         return agent_list# agent_integral_list is just gonna be [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 
-    def generate_positions_fibonacci(self, num_followers, enclose_radius=20):
+    def generate_positions_fibonacci(self, num_followers, enclose_radius=3):
         """
         Generates positions with the Leader at the center and followers 
         distributed evenly on the spherical surface using a Fibonacci Lattice.
@@ -574,6 +613,11 @@ class GuardianEnv:
                 # 1. THE LEADER
                 # Leader stays at absolute center (0, 0, 0)
                 x, y, z = 0.0, 0.0, 0.0
+
+                agent_array[3] = 0.0
+                agent_array[5] = 6.26
+                agent_array[4] = 0.089
+                agent_array[6] = 0.7
                 
 
                 
@@ -599,16 +643,17 @@ class GuardianEnv:
                 y = y_pos * enclose_radius
                 z = z_pos * enclose_radius
 
+                agent_array[3] = 1.0
+                agent_array[5] = 3.14 /10
+                agent_array[4] = 3.14 / 6
+                agent_array[6] = 4*3.14/10
+
+
             # --- ASSIGNMENT ---
             # Assign position to first 3 elements
             agent_array[0] = x
             agent_array[1] = y
             agent_array[2] = z
-
-            agent_array[3] = 1.0
-            agent_array[5] = 3.14 /10
-            agent_array[4] = 3.14 / 6
-            agent_array[6] = 25*3.14/100
             
             agent_list.append(agent_array.tolist())
 
@@ -709,7 +754,22 @@ class GuardianEnv:
         return [poses]
     
 
+    def val_states_new(self):
+
+        states = self.current_states
+        pos_nested_list = [np.array(state[:3]).reshape(3,1) for state in states[1:]]
+
+        # pursuer_pose = np.hstack([states[0][:3,:],states[1][:3,:],states[2][:3,:]]).T   # (x, y, z) for pursuers
+        follower_poses = np.hstack(pos_nested_list).T
+        evader_pose = np.array(states[0][:3]).reshape(3,1)    # (x, y, z) for evader
+        # return [pursuer_pose,evader_pose]
+        return [follower_poses,evader_pose]
+    
+
 def main():
+    dat=open("Time_frame.csv","w",newline="")
+    writer=csv.writer(dat)
+    writer.writerow(["Time","States"])#Dimension state 3*2 first 2 then third one is 1*2
 
     #creating all the required objects 
     env = GuardianEnv()
@@ -724,7 +784,8 @@ def main():
 
         env.step()
 
-       
+        data=[env.t,str(env.val_states_new())]
+        writer.writerow(data)
         env.render_only_scatter(env.t)
 
     plt.ioff()

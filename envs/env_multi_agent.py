@@ -169,7 +169,7 @@ class GuardianEnv:
 
 
             #changing the state_dot from 7x1 to a list 
-            state_dot = state_dot.T.tolist()[0] # i have done some jugaad 
+            state_dot = state_dot.T.tolist()[0] # i have done some beating around the bush
 
             state_dot_collective+=state_dot
 
@@ -277,7 +277,7 @@ class GuardianEnv:
 
                          - (self.del_potential(states,idx_i,idx_j).T @ t_i) )
 
-                print("vazhka oru medu atula thirumbi paakama odu",self.dt)
+            
                 b += (-self.l_i*(self.theta_cap(idx_i)-self.theta_cap(idx_j)) 
                       
                       - (((((self.p_caps[idx_i]-self.p_caps_prev[idx_i])/self.dt).T)
@@ -353,7 +353,7 @@ class GuardianEnv:
 
         #rather i think it should happen here 
         #this is the correct approach (voice record) (as in keeping it in the bottom of the time step)
-        #you idiot : obv you shuld updaet the integral with  this timstep's state not the next one's
+        #note : obv you shuld updaet the integral with  this timstep's state not the next one's
         for i in range(self.num_followers+1) : 
             self.integrals[i] += self.update_integral(i,self.current_states[i]) # HAVR T
 
@@ -524,6 +524,18 @@ class GuardianEnv:
         # evader_pose = states[3][:3,:]    # (x, y, z) for evader
         # return [pursuer_pose,evader_pose]
         return [poses]
+    
+    # used by the above render_only_scatter function 
+    def val_states_new(self):
+
+        states = self.current_states
+        pos_nested_list = [np.array(state[:3]).reshape(3,1) for state in states[1:]]
+
+        # pursuer_pose = np.hstack([states[0][:3,:],states[1][:3,:],states[2][:3,:]]).T   # (x, y, z) for pursuers
+        follower_poses = np.hstack(pos_nested_list).T
+        evader_pose = np.array(states[0][:3]).reshape(3,1)    # (x, y, z) for evader
+        # return [pursuer_pose,evader_pose]
+        return [follower_poses,evader_pose]
     
 
 def main():
